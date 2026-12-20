@@ -5,10 +5,10 @@ larger change, open an issue first, so the approach is settled before you write 
 
 ## Setting up
 
-You need Node.js with pnpm, Python 3.11 or newer, and bash.
+Use Node.js 24 with pnpm, Python 3.11 or newer, and Bash.
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pip install -r requirements-dev.txt
 ```
 
@@ -18,23 +18,58 @@ CI runs these checks, and they should pass before you open a pull request:
 pnpm run typecheck
 pnpm run build
 ruff check .
-shellcheck -S warning cartridge/lib.sh cartridge/agent/*.sh tools/*.sh examples/*/games/*/launch.sh
+shellcheck -S warning defaults/cartridge/lib.sh defaults/cartridge/agent/*.sh tools/*.sh examples/*/games/*/launch.sh
 pytest
 ```
 
 To try a change on a real machine, build and install it as described under Building in the
 [README](README.md#building).
 
+## Testing on Steam Deck
+
+Report the device, SteamOS version and update channel, Decky version, plugin version and result for
+each step you tried. Use [the issue form](https://github.com/saschb2b/decky-game-cartridges/issues/new?template=bug_report.yml)
+for problems. Remove personal information from logs before posting.
+
+1. Install the release ZIP, open Quick Access and start the cartridge service. Check that internal
+   storage and installed games appear and that a controller can reach each action.
+2. Plug in an existing cartridge. Check its games and free space, restart Steam and check again.
+   With a spare drive you can verify the format preview and cancel it. Only confirm formatting if
+   you intend to erase that whole drive.
+3. Move a small Steam game to the cartridge and back. Try copying a non-Steam game and cancelling
+   mid-transfer. Verify the source is intact and no partial copy appears.
+4. Close games, eject and reconnect the drive. Check that Steam updates the library and shows
+   a single shortcut for each non-Steam game.
+5. Verify the [removal steps](README.md#troubleshooting-and-removal) leave games and saves intact.
+
+## Project layout and remote development
+
+The plugin uses `main.py` and `src/`. Decky's CLI unpacks the contents of `defaults/` at the plugin
+root. Keep the Python worker, cartridge runtime and templates there. A top-level `backend/` directory
+would ask Decky to build a custom Docker backend.
+
+For a development machine, `tools/install.sh` builds and copies the ZIP over SSH. It confirms the
+install prompt through Steam's local debug port. Open the tunnel in one terminal and run the
+installer in another.
+
+```bash
+ssh -N -L 18090:127.0.0.1:8080 user@machine
+```
+
+```bash
+HOST=user@machine tools/install.sh
+```
+
 ## Rules the code keeps
 
-A cartridge has to be safe to plug into any machine, and these rules make sure of it:
+Follow these rules when changing how the plugin handles drives and games.
 
-- Saves, settings and caches stay on the machine, in `~/.local/share/game-cartridges/<game id>/`.
-  Nothing a machine writes goes onto the cartridge.
+- Non-Steam launchers keep saves, settings and caches in `~/.local/share/game-cartridges/<game id>/`.
+  Steam manages its own data, including Proton prefixes on the cartridge.
 - Only the agent adds Steam shortcuts. The plugin asks it to look again (SIGUSR1) and never adds
   shortcuts itself.
 - A drive is erased only after the user has confirmed that drive, by model and size.
-- The backend runs as root. Files it writes go through `backend/cart_worker.py`, which runs as the
+- The backend runs as root. Files it writes go through `defaults/backend/cart_worker.py`, which runs as the
   user.
 - Changes to the cartridge layout are documented in [FORMAT.md](FORMAT.md). Older cartridges must keep
   working, so new manifest fields are optional and the format number stays 1.

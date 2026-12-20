@@ -1,5 +1,6 @@
 import deckyPlugin from "@decky/rollup";
 
-export default deckyPlugin({
-  // Add your extra Rollup options here
-})
+const config = deckyPlugin();
+// The store packages all of dist/. Keep source maps for local debugging.
+config.output.sourcemap = Boolean(process.env.ROLLUP_WATCH);
+export default config;

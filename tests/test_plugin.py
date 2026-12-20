@@ -7,6 +7,7 @@ def test_label_fits_ext4_and_has_no_path_characters(plugin):
     assert plugin.make_label("Zelda") == "Zelda"
     assert plugin.make_label("a/b\\c\x01") == "abc"
     assert plugin.make_label("   ") == "Cartridge"
+    assert plugin.make_label("..") == "Cartridge"
     label = plugin.make_label("Ünïcödé Cartridge Name")
     assert len(label.encode()) <= 16
     label.encode().decode()  # never cut inside a character

@@ -2,10 +2,10 @@
 
 A cartridge is a USB SSD that carries games. Plug it into any Bazzite PC or Steam Deck that has the
 cartridge agent installed and its games appear in the Steam library; unplug it and they are hidden.
-Saves never travel: every machine keeps its own.
+Non-Steam launchers keep saves on each machine. See [Steam games](#steam-games) for Proton data.
 
-The shared files every cartridge carries are in `cartridge/`. The launchers in `examples/zelda/` come
-from a real cartridge and show how games are set up.
+The repository stores the shared runtime in `defaults/cartridge/`. It appears as `cartridge/` on the
+drive. The launchers in `examples/zelda/` show how games are set up.
 
 ## Drive
 
@@ -113,8 +113,8 @@ table and manifests; Steam is contacted when something changed), wakes early on 
 
 It talks to Steam through the CEF debug port on 127.0.0.1:8080 (SharedJSContext), which exists when
 `~/.steam/steam/.cef-enable-remote-debugging` is present (Decky Loader creates it; install.sh does
-too). State: `~/.local/share/game-cartridges/agent-state.json`, keyed by game id (`AGENT_VERSION` 2;
-version 1 keyed `<cartridge id>|<game id>` and is migrated on start, same app ids). Steam gives a
+too). State: `~/.local/share/game-cartridges/agent-state.json`, keyed by game id since agent version 2.
+On startup, the service migrates version 1 keys (`<cartridge id>|<game id>`) and preserves app IDs. Steam gives a
 shortcut a new random app id each time it is added, which is why games are hidden, not deleted.
 
 ## Decky plugin

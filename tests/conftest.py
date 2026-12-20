@@ -24,7 +24,7 @@ def plugin(tmp_path_factory):
     """main.py with a stand-in for the `decky` module Decky Loader provides at runtime."""
     home = tmp_path_factory.mktemp("home")
     decky = types.ModuleType("decky")
-    decky.DECKY_PLUGIN_DIR = str(ROOT)
+    decky.DECKY_PLUGIN_DIR = str(ROOT / "defaults")
     decky.DECKY_USER = getpass.getuser()
     decky.DECKY_USER_HOME = str(home)
     decky.DECKY_PLUGIN_SETTINGS_DIR = str(tmp_path_factory.mktemp("settings"))
@@ -38,14 +38,14 @@ def agent(tmp_path_factory):
     data = tmp_path_factory.mktemp("xdg-data")
     mp = pytest.MonkeyPatch()
     mp.setenv("XDG_DATA_HOME", str(data))
-    module = load("cartridge_agent", "cartridge/agent/cartridge-agent.py")
+    module = load("cartridge_agent", "defaults/cartridge/agent/cartridge-agent.py")
     mp.undo()
     return module
 
 
 @pytest.fixture(scope="session")
 def worker():
-    return load("cart_worker", "backend/cart_worker.py")
+    return load("cart_worker", "defaults/backend/cart_worker.py")
 
 
 def make_cartridge(root, cid, games, name=None):

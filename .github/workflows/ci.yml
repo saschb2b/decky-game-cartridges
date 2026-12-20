@@ -37,7 +37,7 @@ jobs:
       - name: Lint Python
         run: ruff check .
       - name: Lint shell scripts
-        run: shellcheck -S warning cartridge/lib.sh cartridge/agent/*.sh tools/*.sh examples/*/games/*/launch.sh
+        run: shellcheck -S warning defaults/cartridge/lib.sh defaults/cartridge/agent/*.sh tools/*.sh examples/*/games/*/launch.sh
       - name: Test
         run: pytest
 

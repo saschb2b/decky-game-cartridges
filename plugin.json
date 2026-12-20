@@ -4,8 +4,8 @@
   "flags": ["root"],
   "api_version": 1,
   "publish": {
-    "tags": ["storage", "usb", "library"],
-    "description": "USB SSDs as game cartridges: format them, carry games between machines, copy and move games.",
-    "image": ""
+    "tags": ["storage", "usb", "library", "root"],
+    "description": "Turn a USB SSD into a game cartridge. Move Steam games, copy non-Steam games and eject the drive from Quick Access.",
+    "image": "https://raw.githubusercontent.com/saschb2b/decky-game-cartridges/main/docs/screenshots/manage.jpg"
   }
 }

@@ -381,7 +381,7 @@ export function CartridgeModal({ closeModal, mount }: ModalProps & { mount: stri
 // ---- a new drive: name, label art, shell, erase ---------------------------------------------------------
 
 function contents(drive: Drive) {
-  if (!drive.partitions.length) return ["Empty, no partitions"];
+  if (!drive.partitions.length) return ["No partitions detected"];
   return drive.partitions.map((p) => {
     const head = `${p.fstype ?? "no file system"}${p.label ? ` "${p.label}"` : ""}, ${fmtBytes(p.size)}`;
     if (!p.mounts.length) return `${head}, not mounted`;
@@ -423,7 +423,7 @@ export function FormatModal({ closeModal, drive }: ModalProps & { drive: Drive }
         strOKButtonText="Erase and make cartridge"
         strDescription={
           <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-            <div style={{ marginBottom: 10 }}>Everything on this drive is deleted:</div>
+            <div style={{ marginBottom: 10 }}>All files and partitions on this drive will be permanently deleted.</div>
             <DriveIdentity drive={drive} />
             <div style={{ marginTop: 10 }}>
               It becomes the empty cartridge <b>{label}</b>.

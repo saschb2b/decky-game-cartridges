@@ -1,7 +1,7 @@
 {
   "name": "decky-game-cartridges",
-  "version": "0.1.0",
-  "description": "Game cartridges for Bazzite and SteamOS: USB SSDs that carry games between machines",
+  "version": "0.1.1",
+  "description": "Turn USB SSDs into portable Steam and non-Steam game libraries with Decky Loader.",
   "type": "module",
   "scripts": {
     "build": "rollup -c",

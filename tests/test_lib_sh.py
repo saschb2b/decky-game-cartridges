@@ -7,7 +7,7 @@ from conftest import ROOT
 
 
 def bash(script, **env):
-    result = subprocess.run(["bash", "-c", f'. "{ROOT}/cartridge/lib.sh"\n{script}'], capture_output=True, text=True,
+    result = subprocess.run(["bash", "-c", f'. "{ROOT}/defaults/cartridge/lib.sh"\n{script}'], capture_output=True, text=True,
                             env={**os.environ, **env})
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 

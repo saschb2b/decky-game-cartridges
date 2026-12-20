@@ -31,9 +31,9 @@ echo "Installed: game-cartridges.service (log: journalctl --user -u game-cartrid
 FLAG=$HOME/.steam/steam/.cef-enable-remote-debugging
 if [[ -d $HOME/.steam/steam && ! -e $FLAG ]]; then
     touch "$FLAG"
-    echo "Steam's debug port was off: restart Steam once (or reboot) and the cartridge's games appear."
+    echo "Service installed. Restart Steam once to show cartridge games."
 elif ! curl -s -m 2 http://127.0.0.1:8080/json >/dev/null 2>&1; then
-    echo "Steam is not running or its debug port is not up yet: the games appear once Steam runs."
+    echo "Service installed. Start or restart Steam to show cartridge games."
 else
-    echo "Steam is ready: the games of plugged-in cartridges appear in a few seconds."
+    echo "Service ready. Cartridge games will appear in Steam in a few seconds."
 fi

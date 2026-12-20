@@ -28,9 +28,9 @@ function ServiceNotice({ state }: { state: State }) {
   const outdated = agent.installed && (agent.version ?? 1) < (agent.bundled ?? 1);
   if (agent.installed && agent.running && !outdated) return null;
   const text = !agent.installed
-    ? "The cartridge service isn't installed, so cartridge games won't appear in Steam."
+    ? "Install the service once to show cartridge games in Steam. It runs in the background under your account, even when Decky is closed."
     : outdated
-      ? `The cartridge service is version ${agent.version}; this plugin brings version ${agent.bundled}.`
+      ? `Update the cartridge service from version ${agent.version} to ${agent.bundled}.`
       : "The cartridge service is stopped, so games won't appear or hide.";
   return (
     <PanelSection>
@@ -42,8 +42,9 @@ function ServiceNotice({ state }: { state: State }) {
           onClick={async () => {
             setBusy(true);
             try {
-              await installAgent();
-              toaster.toast({ title: "Game Cartridges", body: "Cartridge service ready" });
+              const output = await installAgent();
+              const message = output.trim().split("\n").pop();
+              toaster.toast({ title: "Game Cartridges", body: message || "Cartridge service ready" });
             } catch (e) {
               toaster.toast({ title: "Could not install the service", body: errorText(e) });
             }
@@ -51,7 +52,7 @@ function ServiceNotice({ state }: { state: State }) {
             refresh();
           }}
         >
-          {!agent.installed ? "Install service" : outdated ? "Update service" : "Start service"}
+          {busy ? "Setting up…" : !agent.installed ? "Install service" : outdated ? "Update service" : "Start service"}
         </DialogButton>
       </PanelSectionRow>
     </PanelSection>
@@ -176,11 +177,11 @@ function CartridgeBlock({ cart, jobs }: { cart: Cartridge; jobs: Job[] }) {
             </Focusable>
           ) : (
             <div style={{ fontSize: 12, color: ink.muted, lineHeight: 1.4 }}>
-              {cart.home ? "No games here yet. Games moved here play without a cartridge." : "No games yet. Copy some here from another cartridge or This PC."}
+              {cart.home ? "Games you move here play without a cartridge." : "Select a game on another drive and choose Move to put it here."}
             </div>
           )}
         </CartCard>
-        {slow && <Notice>This port runs at USB 2 speed (480 Mb/s), so games load very slowly. Use a blue, teal or USB-C port.</Notice>}
+        {slow && <Notice>This drive is running at USB 2 speed or slower. Try a USB 3 port and cable for faster loading.</Notice>}
         <Focusable className="gc-actions" flow-children="right">
           <DialogButton onClick={() => showModal(<CartridgeModal mount={cart.mount} />)}>Manage</DialogButton>
           {!cart.home && <DialogButton onClick={() => doEject(cart)}>Eject</DialogButton>}
@@ -197,8 +198,9 @@ function BlankBlock({ drive }: { drive: Drive }) {
       <PanelSectionRow>
         <CartridgeCard name="" shell={BLANK_SHELL} kind="blank" tag={`${gb(drive.size)} · ${drive.model}`} labelHeight={60} />
         <div style={{ ...muted, marginTop: 8, lineHeight: 1.4 }}>
-          {data.length ? `Not a cartridge yet. Holds ${data.map((p) => p.label || p.fstype).join(", ")}.` : "Not a cartridge yet. Empty."}
+          {data.length ? `Detected ${data.map((p) => p.label || p.fstype).join(", ")}.` : "No file system detected."}
         </div>
+        <Notice>Making a cartridge erases the entire drive.</Notice>
         <Focusable className="gc-actions" flow-children="right">
           <DialogButton onClick={() => showModal(<FormatModal drive={drive} />)}>Make cartridge…</DialogButton>
         </Focusable>
@@ -251,7 +253,7 @@ export function QuickPanel() {
       {usb.length === 0 && state.drives.length === 0 && (
         <PanelSection>
           <PanelSectionRow>
-            <div style={{ ...muted, lineHeight: 1.4 }}>No cartridge plugged in. Plug one in, or a blank USB drive to make one.</div>
+            <div style={{ ...muted, lineHeight: 1.4 }}>Connect a cartridge to see its games, or plug in a spare USB SSD to make one.</div>
           </PanelSectionRow>
         </PanelSection>
       )}

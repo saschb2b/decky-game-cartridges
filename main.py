@@ -116,7 +116,15 @@ async def lsblk():
                              "NAME,PATH,SIZE,TRAN,MODEL,VENDOR,SERIAL,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,FSUSED,FSSIZE,PKNAME")
     if code != 0:
         return []
-    return json.loads(out).get("blockdevices", [])
+    devices = json.loads(out).get("blockdevices", [])
+    for disk in devices:
+        if disk.get("tran") == "usb":
+            # A disconnected disk's /dev/sdX name can be reused, even by an identical drive.
+            try:
+                disk["diskseq"] = Path("/sys/block", disk["name"], "diskseq").read_text().strip()
+            except OSError:
+                pass  # Older kernels have no diskseq. Still compare hardware and filesystem details.
+    return devices
 
 
 def usb_speed(disk_name):
@@ -163,10 +171,14 @@ def top_entries(mp, limit=12):
     return names[:limit] + ([f"... and {len(names) - limit} more"] if len(names) > limit else [])
 
 
+def drive_identity(disk):
+    return tuple(disk.get(k) for k in ("path", "type", "tran", "diskseq", "vendor", "model", "serial", "size"))
+
+
 def drive_token(disk):
     parts = [(p.get("name"), p.get("fstype"), p.get("uuid"), p.get("label"), p.get("size"))
              for p in disk.get("children") or []]
-    raw = json.dumps([disk.get("path"), disk.get("serial"), disk.get("size"), disk.get("fstype"), parts])
+    raw = json.dumps([drive_identity(disk), disk.get("fstype"), disk.get("uuid"), disk.get("label"), parts])
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
@@ -530,7 +542,8 @@ def make_label(name):
     label = re.sub(r"[/\\\x00-\x1f]", "", name).strip() or "Cartridge"
     while len(label.encode()) > 16:
         label = label[:-1]
-    return label.strip()
+    label = label.strip()
+    return "Cartridge" if label in (".", "..") else label
 
 
 def make_id(name):
@@ -579,6 +592,21 @@ PROTECTED = {"steam", "steamwebhelper", "gamescope", "gamescope-wl", "gamescope-
 
 def disk_mounts(disk):
     return [mp for part in [*(disk.get("children") or []), disk] for mp in mountpoints(part)]
+
+
+def can_format(disk):
+    if disk.get("type") != "disk" or disk.get("tran") != "usb" or not re.fullmatch(r"/dev/sd[a-z]+", disk["path"]):
+        return False
+    if any(p.get("type") != "part" or p.get("children") for p in disk.get("children") or []):
+        return False  # Don't offer disks backing other devices, e.g. active encrypted volumes.
+    return all(mp.startswith(MOUNT_ROOTS) and not is_cartridge_mount(mp) for mp in disk_mounts(disk))
+
+
+async def confirmed_drive(dev, token):
+    disk = next((d for d in await lsblk() if d.get("path") == dev), None)
+    if not disk or not can_format(disk) or drive_token(disk) != token:
+        raise RuntimeError("The drive changed or is no longer available. Check it again before formatting.")
+    return disk
 
 
 def holders(mps):
@@ -688,14 +716,7 @@ class Plugin:
         devices = await lsblk()
         carts = await all_cartridges(devices)
         cart_devs = {c["dev"] for c in carts if c.get("dev")}
-        drives = []
-        for disk in devices:
-            if disk.get("type") != "disk" or disk.get("tran") != "usb" or disk["path"] in cart_devs:
-                continue
-            mps = [mp for p in [disk, *(disk.get("children") or [])] for mp in mountpoints(p)]
-            if any(is_cartridge_mount(mp) or not mp.startswith(MOUNT_ROOTS) for mp in mps):
-                continue  # a cartridge already, or holds system mounts (never offered for erasing)
-            drives.append(describe_drive(disk))
+        drives = [describe_drive(d) for d in devices if can_format(d) and d["path"] not in cart_devs]
         return {"cartridges": carts, "drives": drives, "agent": await agent_status(),
                 "jobs": [j.view() for j in JOBS], "home_path": str(HOME_CART), "deck": is_deck()}
 
@@ -953,22 +974,19 @@ class Plugin:
         name = (name or "").strip()
         if not name:
             raise RuntimeError("the cartridge needs a name")
-        devices = await lsblk()
-        disk = next((d for d in devices if d.get("path") == dev), None)
-        if not disk or disk.get("type") != "disk" or disk.get("tran") != "usb":
-            raise RuntimeError(f"{dev} is not a plugged-in USB drive")
-        if drive_token(disk) != token:
-            raise RuntimeError("the drive changed since you confirmed; look at it again")
-        if not re.fullmatch(r"/dev/sd[a-z]+", disk["path"]):
-            raise RuntimeError(f"{dev} is not a USB disk this plugin can format")
-        info = describe_drive(disk)
+        info = describe_drive(await confirmed_drive(dev, token))
         label = make_label(name)
         job = Job("format", f"Making {info['model']} the cartridge {name}", dev=dev, subject=name,
                   src_name=info["model"])
 
         async def work(job):
+            # Another job may have kept this one queued for minutes.
+            disk = await confirmed_drive(dev, token)
             job.message = "Unmounting"
             await unmount_disk(disk)
+            disk = await confirmed_drive(dev, token)
+            if disk_mounts(disk):
+                raise RuntimeError("The drive is still mounted. Close any programs using it and try again.")
             job.message = "Erasing"
             for part in disk.get("children") or []:
                 await run("wipefs", "-a", part["path"])
@@ -982,9 +1000,11 @@ class Plugin:
             await run("udevadm", "settle", timeout=30)
             part = None
             for _ in range(40):
-                fresh = next((d for d in await lsblk() if d.get("path") == disk["path"]), None)
-                children = (fresh or {}).get("children") or []
-                if len(children) == 1 and os.path.exists(children[0]["path"]):
+                fresh = next((d for d in await lsblk() if d.get("path") == dev), None)
+                if not fresh or drive_identity(fresh) != drive_identity(disk) or not can_format(fresh) or disk_mounts(fresh):
+                    raise RuntimeError("The drive changed or was mounted during formatting. Stopping.")
+                children = fresh.get("children") or []
+                if len(children) == 1 and children[0]["path"] == f"{dev}1" and os.path.exists(children[0]["path"]):
                     part = children[0]["path"]
                     break
                 await asyncio.sleep(0.25)

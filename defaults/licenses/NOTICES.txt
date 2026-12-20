@@ -1,0 +1,22 @@
+Game Cartridges uses the Decky API and UI libraries by Steam Deck Homebrew
+under the GNU Lesser General Public License, version 2.1 (LGPL-2.1.txt).
+The JavaScript bundle includes parts of @decky/api. Decky Loader provides
+@decky/ui at runtime. To rebuild with a different library version, see
+the build instructions in README.md and the dependencies in package.json.
+
+@decky/api  https://github.com/SteamDeckHomebrew/loader-api
+@decky/ui   https://github.com/SteamDeckHomebrew/decky-frontend-lib
+
+The SD card and exclamation triangle icons come from Font Awesome Free 5
+by Fonticons, Inc. (https://fontawesome.com/), distributed as React
+components under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+react-icons (https://github.com/react-icons/react-icons), MIT License
+
+Copyright 2018 kamijin_fanta <kamijin@live.jp>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
