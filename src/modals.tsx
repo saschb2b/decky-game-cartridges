@@ -17,14 +17,14 @@ import {
   State,
 } from "./api";
 import { CartCard, CartIcon, muted, sectionLabel, speedText } from "./components";
-import { CartridgeCard, gb, GameTile, KIT_CSS, SHELLS, shellName, shellOf, Swatches } from "./kit";
-import { coverFromImage, isListed, listedGames, moveSteamGame, portraitURL, uninstallSteamGame, useSteamMove } from "./steam";
+import { CartridgeCard, gb, GameArt, GameTile, KIT_CSS, SHELLS, shellName, shellOf, Swatches } from "./kit";
+import { coverFromImage, listedGames, moveSteamGame, portraitURL, uninstallSteamGame, useSteamMove } from "./steam";
 import { errorText, fmtBytes, refresh, startedJob, useCartridgeState } from "./store";
 
 type ModalProps = { closeModal?: () => void };
 
 const AMBER = "#f0b357";
-const LEFT = 230;
+const PREVIEW_HEIGHT = 156;
 
 function fail(title: string, e: unknown) {
   toaster.toast({ title, body: errorText(e) });
@@ -47,14 +47,14 @@ async function pickCover(state: State | null): Promise<string | null> {
   return coverFromImage(url);
 }
 
-/** Every sheet here: the object on the left at a fixed width, its controls on the right. */
+/** Keep artwork and its actions in the same column at every dialog width. */
 function Sheet({ closeModal, left, children }: ModalProps & { left: ReactNode; children: ReactNode }) {
   return (
     <ModalRoot closeModal={closeModal}>
       <style>{KIT_CSS}</style>
-      <div style={{ display: "flex", gap: 32, alignItems: "flex-start" }}>
-        <div style={{ width: LEFT, flex: "none" }}>{left}</div>
-        <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+      <div className="gc-sheet">
+        <div>{left}</div>
+        <div>{children}</div>
       </div>
     </ModalRoot>
   );
@@ -62,17 +62,51 @@ function Sheet({ closeModal, left, children }: ModalProps & { left: ReactNode; c
 
 function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
-    <div>
-      <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.15, color: "#fff" }}>{children}</div>
-      {sub && <div style={{ ...muted, fontSize: 13, marginTop: 6, lineHeight: 1.4 }}>{sub}</div>}
+    <div style={{ overflowWrap: "anywhere" }}>
+      <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.18, color: "#fff", textWrap: "balance" }}>{children}</div>
+      {sub && <div style={{ ...muted, fontSize: 13, marginTop: 6 }}>{sub}</div>}
     </div>
   );
 }
 
-const row: CSSProperties = { display: "flex", alignItems: "center", gap: 12, padding: "10px 0" };
-const rule: CSSProperties = { height: 1, background: "rgba(255,255,255,.08)" };
-const button: CSSProperties = { minWidth: 0, width: "auto", padding: "0 18px", height: 34 };
-const panel: CSSProperties = { background: "rgba(255,255,255,.05)", borderRadius: 8, padding: "10px 12px" };
+const row: CSSProperties = { display: "flex", alignItems: "center", gap: 10, padding: "12px 0" };
+const rule: CSSProperties = { height: 1, background: "rgba(255,255,255,.12)" };
+const button: CSSProperties = { minWidth: 0, width: "auto", padding: "0 14px", height: 36, fontSize: 15 };
+const panel: CSSProperties = { background: "rgba(255,255,255,.05)", borderRadius: 8, padding: "12px", overflowWrap: "anywhere" };
+
+function Unavailable({ closeModal, title }: ModalProps & { title: string }) {
+  return (
+    <ModalRoot closeModal={closeModal}>
+      <Title sub="Reconnect the drive and try again.">{title}</Title>
+      <DialogButton style={{ marginTop: 20 }} onClick={closeModal}>Close</DialogButton>
+    </ModalRoot>
+  );
+}
+
+function gameCount(count: number) {
+  return `${count} ${count === 1 ? "game" : "games"}`;
+}
+
+function ArtControls({ busy, onPick, onRemove }: { busy: boolean; onPick: () => void; onRemove?: () => void }) {
+  return (
+    <Focusable className="gc-actions">
+      <DialogButton disabled={busy} onClick={onPick}>{onRemove ? "Change art…" : "Add label art…"}</DialogButton>
+      {onRemove && <DialogButton disabled={busy} onClick={onRemove}>Remove art</DialogButton>}
+    </Focusable>
+  );
+}
+
+function ShellPicker({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  return (
+    <>
+      <div className="gc-split" style={{ ...sectionLabel, marginBottom: 8 }}>
+        Shell colour
+        <span style={{ color: "#e1e6f1", letterSpacing: 0, textTransform: "none", fontSize: 13 }}>{shellName(value)}</span>
+      </div>
+      <Swatches value={value} onChange={onChange} />
+    </>
+  );
+}
 
 // ---- eject ----------------------------------------------------------------------------------------------
 
@@ -121,7 +155,7 @@ export function doEject(cart: Cartridge, after?: () => void) {
   showModal(
     <ConfirmModal
       strTitle={`Eject ${cart.name}?`}
-      strDescription="Its games are hidden in Steam until you plug it in again."
+      strDescription="Games on this drive will be unavailable until you reconnect it."
       strOKButtonText="Eject"
       onOK={() => run(false)}
     />,
@@ -140,11 +174,7 @@ export function GameModal({ closeModal, gameId, from }: ModalProps & { gameId: s
   const active = copies.find((c) => c.games.find((g) => g.id === gameId)?.active) ?? copies[0];
   const source = copies.find((c) => c.mount === from) ?? active;
   if (!source) {
-    return (
-      <Sheet closeModal={closeModal} left={<div className="gc-tile" />}>
-        <Title sub="It is not on this machine or a plugged-in cartridge any more.">Game not found</Title>
-      </Sheet>
-    );
+    return <Unavailable closeModal={closeModal} title="Game unavailable" />;
   }
   const game = source.games.find((g) => g.id === gameId)!;
   const steam = game.kind === "steam";
@@ -195,25 +225,25 @@ export function GameModal({ closeModal, gameId, from }: ModalProps & { gameId: s
       />,
     );
   };
-  const where = copies.length > 1 ? `on ${copies.length} drives` : `on ${source.name}`;
+  const where = copies.length > 1 ? `${copies.length} drives` : source.name;
   return (
     <Sheet
       closeModal={closeModal}
       left={
-        <div className="gc-tile" style={{ width: LEFT, boxShadow: "0 6px 18px rgba(0,0,0,.5)" }}>
-          {art ? <img src={art} /> : <div className="gc-tile-name">{game.title}</div>}
+        <div className="gc-tile gc-poster">
+          <GameArt art={art} title={game.title} />
         </div>
       }
     >
-      <Title sub={`${fmtBytes(game.size)} · ${steam ? "Steam game " : ""}${where}`}>{game.title}</Title>
+      <Title sub={[steam && "Steam", game.size !== null && fmtBytes(game.size), where].filter(Boolean).join(" · ")}>{game.title}</Title>
       {copies.length > 1 && (
         <>
           <div style={sectionLabel}>Copies</div>
           {copies.map((c) => (
             <div key={c.mount} style={row}>
               <CartIcon cart={c} />
-              <div style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>{c.name}</div>
-              <div style={muted}>{c === active && !steam ? "Steam starts this one" : ""}</div>
+              <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700 }}>{c.name}</div>
+              {c === active && !steam && <div style={muted}>Active in Steam</div>}
             </div>
           ))}
         </>
@@ -226,21 +256,23 @@ export function GameModal({ closeModal, gameId, from }: ModalProps & { gameId: s
       )}
       <div style={sectionLabel}>{steam ? "Move to" : "Copy or move to"}</div>
       {targets.length === 0 && <div style={muted}>Plug in a cartridge to {steam ? "move" : "copy or move"} this game.</div>}
-      <Focusable flow-children="down">
+      <Focusable flow-children="down" style={targets.length ? { ...panel, padding: "0 12px" } : undefined}>
         {targets.map((t, i) => {
           const fits = game.size === null || game.size + 512e6 < t.free;
           return (
             <div key={t.mount}>
               {i > 0 && <div style={rule} />}
-              <div style={row}>
-                <CartIcon cart={t} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>{t.name}</div>
-                  <div style={{ ...muted, color: fits ? muted.color : AMBER }}>
-                    {gb(t.free)} free{fits ? "" : " · not enough space"}
+              <div style={{ ...row, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flex: "5 1 116px", minWidth: 0 }}>
+                  <CartIcon cart={t} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>{t.name}</div>
+                    <div style={{ ...muted, color: fits ? muted.color : AMBER }}>
+                      {gb(t.free)} free{fits ? "" : " · not enough space"}
+                    </div>
                   </div>
                 </div>
-                <Focusable style={{ display: "flex", gap: 8 }} flow-children="right">
+                <Focusable className="gc-destination" flow-children="right">
                   {!steam && (
                     <DialogButton style={button} disabled={!!job || !fits} onClick={() => start(t, false)}>
                       Copy
@@ -256,10 +288,14 @@ export function GameModal({ closeModal, gameId, from }: ModalProps & { gameId: s
         })}
       </Focusable>
       {steam && targets.length > 0 && (
-        <div style={{ ...muted, marginTop: 6, lineHeight: 1.45 }}>Steam keeps one copy of each game on a machine, so Steam games move.</div>
+        <div style={{ ...muted, marginTop: 8 }}>Steam keeps one installation per game on this device.</div>
       )}
-      <div style={{ ...rule, margin: "12px 0 16px" }} />
-      <DialogButton style={{ ...button, width: "100%" }} disabled={!!job} onClick={remove}>
+      <div style={{ ...rule, margin: "20px 0 16px" }} />
+      <DialogButton
+        style={{ ...button, width: "100%", height: "auto", minHeight: 36, whiteSpace: "normal", lineHeight: 1.3, paddingBlock: 8 }}
+        disabled={!!job}
+        onClick={remove}
+      >
         {steam ? `Uninstall from ${source.name}…` : `Remove from ${source.name}…`}
       </DialogButton>
     </Sheet>
@@ -271,13 +307,13 @@ export function GameModal({ closeModal, gameId, from }: ModalProps & { gameId: s
 export function AllGamesModal({ closeModal, mount }: ModalProps & { mount: string }) {
   const state = useCartridgeState();
   const cart = state?.cartridges.find((c) => c.mount === mount);
-  if (!cart) return null;
+  if (!cart) return <Unavailable closeModal={closeModal} title="Drive disconnected" />;
   const games = listedGames(cart);
   return (
     <ModalRoot closeModal={closeModal}>
-      <style>{KIT_CSS + ".gc-all { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }"}</style>
-      <Title sub={`${games.length} games · ${gb(cart.free)} free`}>{cart.name}</Title>
-      <Focusable className="gc-all" style={{ marginTop: 16 }}>
+      <style>{KIT_CSS}</style>
+      <Title sub={`${gameCount(games.length)} · ${gb(cart.free)} free`}>{cart.name}</Title>
+      <Focusable className="gc-all">
         {games.map((game) => (
           <GameTile
             key={game.id}
@@ -298,8 +334,18 @@ export function CartridgeModal({ closeModal, mount }: ModalProps & { mount: stri
   const cart = state?.cartridges.find((c) => c.mount === mount);
   const [name, setName] = useState(cart?.name ?? "");
   const [busy, setBusy] = useState(false);
-  if (!state || !cart) return null;
-  const steamGames = cart.games.filter((g) => g.kind === "steam" && isListed(g)).length;
+  if (!state || !cart) return <Unavailable closeModal={closeModal} title="Drive disconnected" />;
+  const games = listedGames(cart);
+  if (cart.home) {
+    return (
+      <Sheet closeModal={closeModal} left={<CartCard cart={cart} />}>
+        <Title sub={`Internal storage · ${gameCount(games.length)}`}>{cart.name}</Title>
+        <div style={{ ...muted, marginTop: 12 }}>Games here play without a cartridge.</div>
+        <div style={{ ...muted, marginTop: 4 }}>{state.home_path}</div>
+      </Sheet>
+    );
+  }
+  const steamGames = games.filter((g) => g.kind === "steam").length;
   const shell = shellOf(cart);
   const act = async (what: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -312,68 +358,49 @@ export function CartridgeModal({ closeModal, mount }: ModalProps & { mount: stri
       setBusy(false);
     }
   };
-  const facts = cart.home
-    ? [state.home_path]
-    : [cart.model, speedText(cart.speed)?.split(" · ")[0], `${cart.games.length} ${cart.games.length === 1 ? "game" : "games"}`].filter(Boolean);
+  const changeArt = () => act("Could not set the label art", async () => {
+    const jpeg = await pickCover(state);
+    if (jpeg) await setCover(cart.mount, jpeg);
+  });
+  const removeArt = () => act("Could not remove the art", () => setCover(cart.mount, null));
   return (
-    <Sheet closeModal={closeModal} left={<CartCard cart={cart} name={cart.home ? cart.name : name || cart.name} labelHeight={170} />}>
-      <Title sub={facts.join(" · ")}>{cart.home ? `${cart.name} (internal storage)` : cart.name}</Title>
-      {!cart.home && (
+    <Sheet
+      closeModal={closeModal}
+      left={
         <>
-          <div style={sectionLabel}>Label</div>
-          <Focusable flow-children="down" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
-            <Focusable style={{ display: "flex", gap: 8 }} flow-children="right">
-              <DialogButton
-                style={button}
-                disabled={busy || !name.trim() || name.trim() === cart.name}
-                onClick={() => act("Could not rename", () => renameCartridge(cart.mount, name.trim()))}
-              >
-                Save name
-              </DialogButton>
-              <DialogButton
-                style={button}
-                disabled={busy}
-                onClick={() =>
-                  act("Could not set the label art", async () => {
-                    const jpeg = await pickCover(state);
-                    if (jpeg) await setCover(cart.mount, jpeg);
-                  })
-                }
-              >
-                {cart.cover ? "Change label art…" : "Add label art…"}
-              </DialogButton>
-              {cart.cover && (
-                <DialogButton style={button} disabled={busy} onClick={() => act("Could not remove the art", () => setCover(cart.mount, null))}>
-                  Remove art
-                </DialogButton>
-              )}
-            </Focusable>
-          </Focusable>
-          <div style={sectionLabel}>Shell · {shellName(shell)}</div>
-          <Swatches value={shell} onChange={(hex) => act("Could not change the shell", () => setColor(cart.mount, hex))} />
+          <CartCard cart={cart} name={name.trim() || cart.name} labelHeight={PREVIEW_HEIGHT} />
+          <ArtControls busy={busy} onPick={changeArt} onRemove={cart.cover ? removeArt : undefined} />
         </>
-      )}
-      <div style={sectionLabel}>Drive</div>
-      <Focusable style={{ display: "flex", gap: 8, flexWrap: "wrap" }} flow-children="right">
-        {!cart.home && !cart.steam_library && (
-          <DialogButton style={button} disabled={busy} onClick={() => act("Could not add a Steam library", () => setSteamLibrary(cart.mount))}>
+      }
+    >
+      <Title sub={[gameCount(games.length), speedText(cart.speed)].filter(Boolean).join(" · ")}>{cart.name}</Title>
+      <div style={sectionLabel}>Cartridge name</div>
+      <Focusable className="gc-name" flow-children="right">
+        <TextField aria-label="Cartridge name" value={name} onChange={(e) => setName(e.target.value)} />
+        <DialogButton
+          style={{ ...button, height: 40 }}
+          disabled={busy || !name.trim() || name.trim() === cart.name}
+          onClick={() => act("Could not rename", () => renameCartridge(cart.mount, name.trim()))}
+        >
+          Save
+        </DialogButton>
+      </Focusable>
+      <ShellPicker value={shell} onChange={(hex) => act("Could not change the shell", () => setColor(cart.mount, hex))} />
+      <div style={{ ...rule, margin: "18px 0 14px" }} />
+      <div style={{ fontSize: 14, fontWeight: 700 }}>{cart.model || "USB drive"}</div>
+      <div style={{ ...muted, marginTop: 4 }}>
+        {cart.steam_library
+          ? `Steam library · ${steamGames ? gameCount(steamGames) : "No games installed"}`
+          : "Add a library to install Steam games here. Moving a Steam game here also creates one."}
+      </div>
+      <Focusable className="gc-actions">
+        {!cart.steam_library && (
+          <DialogButton disabled={busy} onClick={() => act("Could not add a Steam library", () => setSteamLibrary(cart.mount))}>
             Add Steam library
           </DialogButton>
         )}
-        {!cart.home && (
-          <DialogButton style={button} disabled={busy} onClick={() => doEject(cart, closeModal)}>
-            Eject…
-          </DialogButton>
-        )}
+        <DialogButton disabled={busy} onClick={() => doEject(cart, closeModal)}>Eject…</DialogButton>
       </Focusable>
-      <div style={{ ...muted, marginTop: 10, lineHeight: 1.45 }}>
-        {cart.home
-          ? "Games here play without a cartridge plugged in. Move them onto a cartridge to take them along."
-          : cart.steam_library
-            ? `Steam library on this cartridge: ${steamGames} Steam ${steamGames === 1 ? "game" : "games"}. Steam shows them while it is plugged in.`
-            : "Steam games get a Steam library on the cartridge when the first one moves here. Add it now to install Steam games straight onto it."}
-      </div>
     </Sheet>
   );
 }
@@ -394,13 +421,13 @@ function DriveIdentity({ drive }: { drive: Drive }) {
     <div style={panel}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
         <div style={{ fontWeight: 700, color: "#fff" }}>{drive.model}</div>
-        <div style={{ fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{gb(drive.size)}</div>
+        <div style={{ fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{gb(drive.size)}</div>
       </div>
       <div style={{ ...muted, marginTop: 2 }}>
         {[drive.dev, drive.serial && `serial ${drive.serial}`, speedText(drive.speed)].filter(Boolean).join(" · ")}
       </div>
-      {contents(drive).map((line) => (
-        <div key={line} style={{ ...muted, marginTop: 6, color: "#c6c9cd" }}>
+      {contents(drive).map((line, i) => (
+        <div key={i} style={{ ...muted, marginTop: 6, color: "#c6c9cd" }}>
           {line}
         </div>
       ))}
@@ -443,55 +470,44 @@ export function FormatModal({ closeModal, drive }: ModalProps & { drive: Drive }
         }}
       />,
     );
+  const changeArt = async () => {
+    try {
+      const jpeg = await pickCover(state);
+      if (jpeg) setCoverJpeg(jpeg);
+    } catch (e) {
+      fail("Could not use that image", e);
+    }
+  };
   return (
     <Sheet
       closeModal={closeModal}
       left={
-        <CartridgeCard
-          name={label}
-          shell={shell}
-          art={cover ? `data:image/jpeg;base64,${cover}` : null}
-          tag={speedText(drive.speed)?.split(" · ")[0]}
-          free={drive.size}
-          total={drive.size}
-          labelHeight={170}
-        />
+        <>
+          <CartridgeCard
+            name={label}
+            shell={shell}
+            art={cover ? `data:image/jpeg;base64,${cover}` : null}
+            tag={speedText(drive.speed)?.split(" · ")[0]}
+            free={drive.size}
+            total={drive.size}
+            labelHeight={PREVIEW_HEIGHT}
+          />
+          <ArtControls busy={busy} onPick={changeArt} onRemove={cover ? () => setCoverJpeg(null) : undefined} />
+        </>
       }
     >
-      <Title sub="The drive is erased and becomes an empty cartridge with this label.">New cartridge</Title>
-      <div style={sectionLabel}>Label</div>
-      <Focusable flow-children="down" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <TextField label="Name" description="Shown in Steam and as the drive's label" value={name} onChange={(e) => setName(e.target.value)} />
-        <Focusable style={{ display: "flex", gap: 8 }} flow-children="right">
-          <DialogButton
-            style={button}
-            disabled={busy}
-            onClick={async () => {
-              try {
-                const jpeg = await pickCover(state);
-                if (jpeg) setCoverJpeg(jpeg);
-              } catch (e) {
-                fail("Could not use that image", e);
-              }
-            }}
-          >
-            {cover ? "Change label art…" : "Choose label art…"}
-          </DialogButton>
-          {cover && (
-            <DialogButton style={button} onClick={() => setCoverJpeg(null)}>
-              No art
-            </DialogButton>
-          )}
-        </Focusable>
-      </Focusable>
-      <div style={sectionLabel}>Shell · {shellName(shell)}</div>
-      <Swatches value={shell} onChange={setShell} />
-      <div style={sectionLabel}>Drive</div>
+      <Title sub="Choose a name and colour for your USB drive.">New cartridge</Title>
+      <div style={sectionLabel}>Cartridge name</div>
+      <div className="gc-name">
+        <TextField aria-label="Cartridge name" placeholder="Name shown in Steam" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <ShellPicker value={shell} onChange={setShell} />
+      <div style={sectionLabel}>Drive to erase</div>
       <DriveIdentity drive={drive} />
-      <DialogButton style={{ marginTop: 16 }} disabled={busy || !label} onClick={confirm}>
+      <div style={{ ...muted, color: AMBER, marginTop: 12 }}>Formatting erases all data on this drive.</div>
+      <DialogButton style={{ ...button, width: "100%", marginTop: 10 }} disabled={busy || !label} onClick={confirm}>
         Erase drive and make cartridge…
       </DialogButton>
     </Sheet>
   );
 }
-

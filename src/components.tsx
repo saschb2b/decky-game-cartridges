@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Cartridge, getCover } from "./api";
-import { ReactNode } from "react";
 import { CartGlyph, CartridgeCard, shellOf } from "./kit";
 import { wideURL } from "./steam";
 
@@ -64,13 +63,14 @@ export function speedText(speed: number | null) {
   return `USB 3 · ${speed >= 1000 ? `${speed / 1000} Gb/s` : `${speed} Mb/s`}`;
 }
 
-export const muted = { color: "#8b929a", fontSize: 12 };
+export const muted = { color: "#b1bac9", fontSize: 12, lineHeight: 1.4 };
 
 export const sectionLabel = {
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: "0.12em",
   textTransform: "uppercase" as const,
-  color: "#8b929a",
-  margin: "18px 0 8px",
+  color: "#b1bac9",
+  lineHeight: 1.3,
+  margin: "20px 0 10px",
 };

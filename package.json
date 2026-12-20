@@ -1,6 +1,6 @@
 {
   "name": "decky-game-cartridges",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turn USB SSDs into portable Steam and non-Steam game libraries with Decky Loader.",
   "type": "module",
   "scripts": {

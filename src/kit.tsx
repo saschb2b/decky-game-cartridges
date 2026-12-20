@@ -33,8 +33,8 @@ export function inkFor(hex: string) {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5;
   return light
-    ? { text: "#18191c", muted: "rgba(0,0,0,.58)", track: "rgba(0,0,0,.16)", fill: "rgba(0,0,0,.62)", ridge: "rgba(0,0,0,.22)", light }
-    : { text: "#f3f4f6", muted: "rgba(255,255,255,.64)", track: "rgba(255,255,255,.14)", fill: "rgba(255,255,255,.78)", ridge: "rgba(0,0,0,.38)", light };
+    ? { text: "#12151a", muted: "rgba(0,0,0,.78)", track: "rgba(0,0,0,.16)", fill: "rgba(0,0,0,.68)", ridge: "rgba(0,0,0,.22)", light }
+    : { text: "#fff", muted: "rgba(255,255,255,.84)", track: "rgba(255,255,255,.18)", fill: "rgba(255,255,255,.86)", ridge: "rgba(0,0,0,.38)", light };
 }
 
 const CHAMFER = 16;
@@ -69,7 +69,7 @@ export function CartridgeCard({
   total,
   children,
   width = "100%",
-  labelHeight = 104,
+  labelHeight = art?.length ? 104 : 68,
 }: CardProps) {
   const ink = inkFor(shell);
   const removable = kind !== "home";
@@ -77,7 +77,7 @@ export function CartridgeCard({
     ? `polygon(${BEVEL}px 0, calc(100% - ${CHAMFER}px) 0, 100% ${CHAMFER}px, 100% calc(100% - ${BEVEL}px), calc(100% - ${BEVEL}px) 100%, ${BEVEL}px 100%, 0 calc(100% - ${BEVEL}px), 0 ${BEVEL}px)`
     : undefined;
   return (
-    <div style={{ width, filter: "drop-shadow(0 4px 10px rgba(0,0,0,.45))" }}>
+    <div style={{ width, filter: "drop-shadow(0 4px 7px rgba(0,0,0,.32))" }}>
       <div
         style={{
           position: "relative",
@@ -85,7 +85,7 @@ export function CartridgeCard({
           clipPath: clip,
           borderRadius: removable ? 0 : 8,
           color: ink.text,
-          padding: "18px 10px 0",
+          padding: "18px 12px 0",
         }}
       >
         {/* grip ridges */}
@@ -105,23 +105,23 @@ export function CartridgeCard({
             style={{ position: "absolute", top: 6, right: 12, width: 6, height: 6, borderRadius: 3, background: "#6ee7c8", boxShadow: "0 0 6px #6ee7c8" }}
           />
         )}
-        <Label name={name} art={art} tag={tag} kind={kind} height={labelHeight} />
+        <Label name={name} art={art} tag={tag} kind={kind} height={labelHeight} shell={shell} />
         {free !== undefined && total !== undefined && (
-          <div style={{ marginTop: 9 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: ink.muted, fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ marginTop: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, lineHeight: "16px", color: ink.muted, fontVariantNumeric: "tabular-nums" }}>
               <span>
                 <b style={{ color: ink.text, fontWeight: 700 }}>{gb(free)}</b> free
               </span>
-              <span>of {gb(total)}</span>
+              <span>{gb(total)} total</span>
             </div>
-            <div style={{ height: 4, borderRadius: 2, background: ink.track, marginTop: 5, overflow: "hidden" }}>
+            <div style={{ ...progressTrack, background: ink.track, marginTop: 6 }}>
               <div
                 style={{ height: 4, width: `${total ? Math.min(100, ((total - free) / total) * 100) : 0}%`, background: ink.fill, borderRadius: 2 }}
               />
             </div>
           </div>
         )}
-        {children && <div style={{ marginTop: 10 }}>{children}</div>}
+        {children && <div style={{ marginTop: 12 }}>{children}</div>}
         {removable ? (
           <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
             <div
@@ -138,7 +138,7 @@ export function CartridgeCard({
             </div>
           </div>
         ) : (
-          <div style={{ height: 10 }} />
+          <div style={{ height: 12 }} />
         )}
       </div>
     </div>
@@ -147,12 +147,14 @@ export function CartridgeCard({
 
 function Label({
   name,
+  shell,
   art,
   tag,
   kind,
   height,
 }: {
   name: string;
+  shell: string;
   art?: string | string[] | null;
   tag?: ReactNode;
   kind: CardProps["kind"];
@@ -162,7 +164,10 @@ function Label({
     return (
       <div
         style={{
-          height: height + 28,
+          minHeight: height + 16,
+          padding: "10px 12px",
+          textAlign: "center",
+          overflowWrap: "anywhere",
           borderRadius: 5,
           border: "1.5px dashed rgba(255,255,255,.3)",
           boxSizing: "border-box",
@@ -174,20 +179,24 @@ function Label({
           color: "rgba(255,255,255,.7)",
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.16em" }}>NO LABEL</div>
-        {tag && <div style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>{tag}</div>}
+        <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>{name}</div>
+        {tag && <div style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{tag}</div>}
       </div>
     );
   }
   return (
     <div style={{ borderRadius: 5, overflow: "hidden", background: "#efe9dd", boxShadow: "0 0 0 1px rgba(0,0,0,.28), 0 1px 0 rgba(255,255,255,.12)" }}>
-      {art && art.length > 0 && <LabelArt images={typeof art === "string" ? [art] : art} height={height} />}
-      <div style={{ height: art?.length ? 28 : 36, display: "flex", alignItems: "center", gap: 8, padding: "0 9px", color: "#17181b" }}>
+      {art?.length ? (
+        <LabelArt images={typeof art === "string" ? [art] : art} height={height} shell={shell} />
+      ) : kind === "cartridge" && (
+        <div style={{ height }}><LabelPrint shell={shell} /></div>
+      )}
+      <div style={{ height: kind === "home" ? 36 : 30, display: "flex", alignItems: "center", gap: 8, padding: "0 10px", color: "#17181b" }}>
         <div
           style={{
             flex: 1,
             minWidth: 0,
-            fontSize: art?.length ? 14 : 16,
+            fontSize: kind === "home" ? 16 : 14,
             fontWeight: 800,
             letterSpacing: "0.03em",
             textTransform: "uppercase",
@@ -198,7 +207,7 @@ function Label({
         >
           {name || "Untitled"}
         </div>
-        {tag && <div style={{ flex: "none", fontSize: 11, fontWeight: 700, color: "rgba(0,0,0,.5)", letterSpacing: "0.04em" }}>{tag}</div>}
+        {tag && <div style={{ flex: "none", fontSize: 11, fontWeight: 700, color: "#625e55", letterSpacing: "0.04em" }}>{tag}</div>}
       </div>
     </div>
   );
@@ -206,8 +215,21 @@ function Label({
 
 const SLIDE_SECONDS = 6;
 
-/** The label's picture; with several images they take turns, crossfading, with dots for the position. */
-function LabelArt({ images, height }: { images: string[]; height: number }) {
+/** A two-tone landscape printed in the shell colour until artwork is available. */
+function LabelPrint({ shell }: { shell: string }) {
+  return (
+    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice" style={{ display: "block" }}>
+      <rect width="240" height="160" fill="#efe9dd" />
+      <rect width="240" height="160" fill={shell} opacity=".22" />
+      <circle cx="162" cy="61" r="32" fill="#fff1bc" />
+      <path d="M0 81 40 56 68 70 114 37 184 90 224 54 240 65V160H0Z" fill={shell} opacity=".55" />
+      <path d="M0 104 61 74 119 110 192 67 240 98V160H0Z" fill={shell} />
+      <path d="M0 92 70 126 116 118 160 132 240 97V160H0Z" fill="#101825" opacity=".65" />
+    </svg>
+  );
+}
+
+function LabelArt({ images, height, shell }: { images: string[]; height: number; shell: string }) {
   const [index, setIndex] = useState(0);
   const key = images.join("|");
   useEffect(() => {
@@ -216,33 +238,39 @@ function LabelArt({ images, height }: { images: string[]; height: number }) {
     const timer = window.setInterval(() => setIndex((i) => (i + 1) % images.length), SLIDE_SECONDS * 1000);
     return () => window.clearInterval(timer);
   }, [key]);
+  // Keep the next slide ready for the crossfade without loading the entire library.
+  const current = index % images.length;
+  const slides = new Set([current, (current + 1) % images.length, (current + images.length - 1) % images.length]);
   return (
     <div style={{ height, position: "relative", background: "#111", overflow: "hidden" }}>
-      {images.map((src, i) => (
+      <LabelPrint shell={shell} />
+      {[...slides].map((i) => (
         <img
-          key={src}
-          src={src}
+          key={images[i]}
+          src={images[i]}
+          alt=""
+          onError={(event) => { event.currentTarget.hidden = true; }}
           style={{
             position: "absolute",
             inset: 0,
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            opacity: i === index ? 1 : 0,
+            opacity: i === current ? 1 : 0,
             transition: "opacity 1.2s ease",
           }}
         />
       ))}
       {images.length > 1 && (
-        <div style={{ position: "absolute", right: 7, bottom: 6, display: "flex", gap: 4 }}>
-          {images.map((src, i) => (
+        <div className="gc-slide-position">
+          {images.length > 7 ? `${current + 1} / ${images.length}` : images.map((src, i) => (
             <div
               key={src}
               style={{
                 width: 5,
                 height: 5,
                 borderRadius: 3,
-                background: i === index ? "#fff" : "rgba(255,255,255,.4)",
+                background: i === current ? "#fff" : "rgba(255,255,255,.4)",
                 boxShadow: "0 0 2px rgba(0,0,0,.6)",
                 transition: "background .6s",
               }}
@@ -285,11 +313,42 @@ export function CartGlyph({ shell, home, size = 22 }: { shell: string; home?: bo
   );
 }
 
-/** A game's box art, focusable. */
-export function GameTile({ art, title, onActivate, note }: { art: string | null; title: string; onActivate?: () => void; note?: string }) {
+export function GameArt({ art, title = "" }: { art: string | null; title?: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (art && art !== failed) return <img src={art} alt={title} onError={() => setFailed(art)} />;
+  if (!title) return <LabelPrint shell="#45658a" />;
   return (
-    <Focusable className="gc-tile" onActivate={onActivate} onClick={onActivate}>
-      {art ? <img src={art} /> : <div className="gc-tile-name">{title}</div>}
+    <div className="gc-tile-fallback">
+      <LabelPrint shell="#45658a" />
+      <div className="gc-tile-name">{title}</div>
+    </div>
+  );
+}
+
+type GameTileProps = {
+  art: string | null;
+  title: string;
+  onActivate: () => void;
+  note?: string;
+  detail?: string;
+};
+
+export function GameTile({ art, title, onActivate, note, detail }: GameTileProps) {
+  const actions = { onActivate, onClick: onActivate, onOKActionDescription: "Manage game", "aria-label": title };
+  if (detail) {
+    return (
+      <Focusable className="gc-single" {...actions}>
+        <div className="gc-tile"><GameArt art={art} /></div>
+        <div style={{ minWidth: 0 }}>
+          <div className="gc-game-title">{title}</div>
+          <div style={{ fontSize: 12, marginTop: 4, color: "#cbd2e0" }}>{note ?? detail}</div>
+        </div>
+      </Focusable>
+    );
+  }
+  return (
+    <Focusable className="gc-tile" {...actions}>
+      <GameArt art={art} title={title} />
       {note && <div className="gc-tile-note">{note}</div>}
     </Focusable>
   );
@@ -307,16 +366,24 @@ export function MoreTile({ count, onActivate }: { count: number; onActivate: () 
 
 export function Swatches({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
   return (
-    <Focusable style={{ display: "flex", gap: 10, flexWrap: "wrap" }} flow-children="right">
+    <Focusable className="gc-palette" role="radiogroup" aria-label="Shell colour" flow-children="right">
       {SHELLS.map((s) => (
         <Focusable
           key={s.hex}
+          role="radio"
+          aria-checked={value === s.hex}
+          aria-label={s.name}
+          onOKActionDescription={s.name}
           className={`gc-swatch${value === s.hex ? " gc-swatch-on" : ""}`}
           onActivate={() => onChange(s.hex)}
           onClick={() => onChange(s.hex)}
-          style={{ background: s.hex }}
+          style={{ background: s.hex, color: inkFor(s.hex).text }}
         >
-          <span />
+          {value === s.hex && (
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+              <path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
         </Focusable>
       ))}
     </Focusable>
@@ -326,22 +393,48 @@ export function Swatches({ value, onChange }: { value: string; onChange: (hex: s
 export const shellName = (hex: string) => SHELLS.find((s) => s.hex === hex)?.name ?? "Custom";
 
 export const KIT_CSS = `
-.gc-games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.gc-tile { position: relative; aspect-ratio: 2 / 3; border-radius: 4px; overflow: hidden; background: rgba(0,0,0,.35);
-  box-shadow: 0 1px 3px rgba(0,0,0,.45); transition: transform .12s ease, box-shadow .12s ease; }
+.gc-games { display: grid; justify-content: center; gap: 8px; }
+.gc-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 12px 10px; padding: 6px; margin: 14px -6px 0; }
+.gc-slide-position { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px;
+  padding: 4px 6px; border-radius: 12px; background: rgba(0,0,0,.52); color: white; font-weight: 600; font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.gc-tile { position: relative; min-width: 0; aspect-ratio: 2 / 3; border-radius: 5px; overflow: hidden; background: #222939;
+  box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .12s ease, box-shadow .12s ease; }
 .gc-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gc-tile.gpfocus { transform: scale(1.06); z-index: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0,0,0,.55), 0 8px 16px rgba(0,0,0,.5); }
-.gc-tile-name { position: absolute; inset: 0; padding: 5px; display: flex; align-items: flex-end; font-size: 10px;
-  font-weight: 700; line-height: 1.15; color: #e8e9eb; background: #2a2d33; }
-.gc-tile-note { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 4px; background: rgba(0,0,0,.78); color: #fff;
-  font-size: 9px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.gc-single { display: flex; align-items: center; gap: 12px; background: rgba(15,18,28,.76); padding: 8px; border-radius: 6px; }
+.gc-single > .gc-tile { flex: 0 0 44px; }
+.gc-game-title { font-size: 14px; font-weight: 700; line-height: 1.25; color: white; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gc-tile.gpfocus, .gc-tile:focus-visible { transform: scale(1.05); }
+.gc-tile.gpfocus, .gc-tile:focus-visible, .gc-single.gpfocus, .gc-single:focus-visible { z-index: 1;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0,0,0,.55), 0 6px 14px rgba(0,0,0,.4); }
+.gc-tile-fallback { position: absolute; inset: 0; background: #172437; }
+.gc-tile-fallback svg { height: 56%; mask-image: linear-gradient(black 55%, transparent); }
+.gc-tile-name { position: absolute; bottom: 6%; left: 8%; right: 8%; display: -webkit-box; -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-weight: 700; font-size: 10px; line-height: 1.15; color: white; }
+.gc-tile-fallback:has(+ .gc-tile-note) .gc-tile-name { bottom: 36%; -webkit-line-clamp: 2; }
+.gc-tile-note { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px; background: rgba(0,0,0,.8); color: #fff;
+  font-size: 10px; line-height: 1.1; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .gc-tile-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: rgba(255,255,255,.08); color: #e8e9eb; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.gc-swatch { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), inset 0 2px 2px rgba(255,255,255,.2); }
-.gc-swatch-on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 0 0 2px #1b1d22, 0 0 0 4px #c7cbd1; }
-.gc-swatch.gpfocus { box-shadow: 0 0 0 2px #1b1d22, 0 0 0 4px #fff; transform: scale(1.1); }
-.gc-actions { display: flex; gap: 8px; margin-top: 10px; }
-.gc-actions > .DialogButton { flex: 1; min-width: 0 !important; height: 34px; padding: 0 8px; }
+  background: rgba(15,18,28,.38); color: white; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gc-palette { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; padding: 4px; justify-items: center; }
+.gc-swatch { display: grid; place-items: center; width: 100%; max-width: 32px; aspect-ratio: 1; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), inset 0 2px 3px rgba(255,255,255,.14); }
+.gc-swatch-on { box-shadow: 0 0 0 2px #1b1d22, 0 0 0 4px #bac7de; }
+.gc-swatch.gpfocus, .gc-swatch:focus-visible { box-shadow: 0 0 0 2px #1b1d22, 0 0 0 4px #fff; transform: scale(1.08); }
+.gc-actions { display: flex; gap: 8px; margin-top: 12px; }
+.gc-actions > .DialogButton { flex: 1; min-width: 0 !important; height: 36px; padding: 0 8px; }
+.gc-sheet { display: grid; grid-template-columns: minmax(0, 37%) minmax(0, 1fr); gap: 26px; align-items: center;
+  overflow-wrap: anywhere; line-height: 1.35; }
+.gc-poster { max-width: 196px; margin: auto; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.36); }
+.gc-poster .gc-tile-name { font-size: 18px; line-height: 1.2; -webkit-line-clamp: 6; }
+.gc-sheet .gc-name { display: flex; align-items: center; gap: 8px; }
+.gc-sheet .gc-name > :first-child { flex: 1; margin: 0; min-width: 0; }
+.gc-sheet .gc-name input { box-sizing: border-box; max-width: 100%; }
+.gc-sheet .gc-actions { flex-wrap: wrap; }
+.gc-sheet .gc-actions > .DialogButton { flex: 1 0 auto; width: auto; font-size: 14px; white-space: nowrap; }
+.gc-destination { display: flex; flex: 1 0 auto; gap: 8px; }
+.gc-destination > .DialogButton { flex: 1 0 auto; }
+.gc-split { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 `;
 
 export const progressTrack: CSSProperties = { height: 4, borderRadius: 2, background: "rgba(255,255,255,.12)", overflow: "hidden" };

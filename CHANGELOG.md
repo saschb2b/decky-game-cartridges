@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2
+
+This update makes Game Cartridges easier to read and navigate in Game Mode.
+
+- Quick Access fits game covers to the collection size and gives transfer details more room.
+- The Manage and New Cartridge dialogs group artwork controls with the preview. A checkmark
+  identifies the selected shell colour separately from controller focus.
+- Game titles and drive names wrap inside dialogs. Copy and Move stay together on narrow screens.
+- Games and cartridges without artwork now have an illustrated cover.
+
+[Install or update in Decky](https://github.com/saschb2b/decky-game-cartridges#install-in-decky)
+with the same release URL or the attached ZIP. SteamOS hardware testing is still pending.
+
 ## 0.1.1
 
 Turn a USB SSD into a portable game library from Decky's Quick Access menu.
